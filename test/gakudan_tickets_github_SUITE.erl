@@ -13,6 +13,9 @@
     parse_webhook_unknown_action_falls_through/1,
     parse_webhook_unsupported_event_returns_error/1,
     parse_webhook_bad_json_returns_error/1,
+    parse_webhook_non_object_returns_error/1,
+    parse_webhook_non_binary_action_returns_error/1,
+    parse_webhook_non_object_issue_returns_error/1,
     verify_signature_accepts_correct_hmac/1,
     verify_signature_rejects_wrong_secret/1,
     verify_signature_rejects_missing_prefix/1,
@@ -40,6 +43,9 @@ all() ->
         parse_webhook_unknown_action_falls_through,
         parse_webhook_unsupported_event_returns_error,
         parse_webhook_bad_json_returns_error,
+        parse_webhook_non_object_returns_error,
+        parse_webhook_non_binary_action_returns_error,
+        parse_webhook_non_object_issue_returns_error,
         verify_signature_accepts_correct_hmac,
         verify_signature_rejects_wrong_secret,
         verify_signature_rejects_missing_prefix,
@@ -184,6 +190,24 @@ parse_webhook_unsupported_event_returns_error(_Config) ->
 parse_webhook_bad_json_returns_error(_Config) ->
     {error, {bad_json, _}} =
         gakudan_tickets_github:parse_webhook(~"issues", ~"not json{").
+
+parse_webhook_non_object_returns_error(_Config) ->
+    ?assertEqual(
+        {error, {bad_payload, not_an_object}},
+        gakudan_tickets_github:parse_webhook(~"issues", ~"[1,2]")
+    ).
+
+parse_webhook_non_binary_action_returns_error(_Config) ->
+    ?assertEqual(
+        {error, {bad_payload, unexpected_shape}},
+        gakudan_tickets_github:parse_webhook(~"issues", ~"{\"action\":5,\"issue\":{}}")
+    ).
+
+parse_webhook_non_object_issue_returns_error(_Config) ->
+    ?assertEqual(
+        {error, {bad_payload, unexpected_shape}},
+        gakudan_tickets_github:parse_webhook(~"issues", ~"{\"action\":\"opened\",\"issue\":[]}")
+    ).
 
 %% --- verify_signature ---
 

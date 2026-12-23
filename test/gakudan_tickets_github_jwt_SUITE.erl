@@ -42,9 +42,9 @@ jwt_header_is_rs256(Config) ->
     Pem = ?config(pem, Config),
     Jwt = gakudan_tickets_github_jwt:build(1234, Pem, 1000000),
     [HeaderB64 | _] = binary:split(Jwt, ~".", [global]),
-    Header = json:decode(base64url_decode(HeaderB64)),
-    ?assertEqual(~"RS256", maps:get(~"alg", Header)),
-    ?assertEqual(~"JWT", maps:get(~"typ", Header)).
+    ?assertMatch(
+        #{~"alg" := ~"RS256", ~"typ" := ~"JWT"}, json:decode(base64url_decode(HeaderB64))
+    ).
 
 jwt_claims_carry_app_id(Config) ->
     Pem = ?config(pem, Config),
@@ -89,11 +89,9 @@ jwt_signing_is_deterministic_for_same_inputs(Config) ->
 %% --- helpers ---
 
 generate_keypair() ->
-    PrivKey = public_key:generate_key({rsa, 1024, 65537}),
-    PubKey = #'RSAPublicKey'{
-        modulus = PrivKey#'RSAPrivateKey'.modulus,
-        publicExponent = PrivKey#'RSAPrivateKey'.publicExponent
-    },
+    #'RSAPrivateKey'{modulus = N, publicExponent = E} =
+        PrivKey = public_key:generate_key({rsa, 1024, 65537}),
+    PubKey = #'RSAPublicKey'{modulus = N, publicExponent = E},
     PemEntry = public_key:pem_entry_encode('RSAPrivateKey', PrivKey),
     Pem = public_key:pem_encode([PemEntry]),
     {PrivKey, PubKey, Pem}.

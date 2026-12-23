@@ -14,7 +14,7 @@ on:
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.5.1
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.12.1
     permissions:
       contents: write
       pull-requests: write
@@ -28,10 +28,9 @@ jobs:
       # to skip git deps gracefully).
       enable-audit: false
       enable-coverage: true
-      # ELP has no OTP 29 binary yet (matches the pillar repos); re-enable when
-      # WhatsApp/erlang-language-platform ships an OTP 29 build.
-      enable-elp-lint: false
-      enable-elp-eqwalize: false
+      enable-elp-lint: true
+      enable-elp-eqwalize: true
+      elp-eqwalize-scope: 'all'
       enable-sbom: true
       enable-sbom-scan: true
       # rebar3-dependency-submission crashes on git deps (the gakudan_tickets
