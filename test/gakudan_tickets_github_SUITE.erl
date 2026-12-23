@@ -11,6 +11,7 @@
     parse_webhook_issue_opened/1,
     parse_webhook_issue_labeled/1,
     parse_webhook_unknown_action_falls_through/1,
+    parse_webhook_undocumented_action_creates_no_atom/1,
     parse_webhook_unsupported_event_returns_error/1,
     parse_webhook_bad_json_returns_error/1,
     parse_webhook_non_object_returns_error/1,
@@ -41,6 +42,7 @@ all() ->
         parse_webhook_issue_opened,
         parse_webhook_issue_labeled,
         parse_webhook_unknown_action_falls_through,
+        parse_webhook_undocumented_action_creates_no_atom,
         parse_webhook_unsupported_event_returns_error,
         parse_webhook_bad_json_returns_error,
         parse_webhook_non_object_returns_error,
@@ -182,6 +184,13 @@ parse_webhook_unknown_action_falls_through(_Config) ->
     ),
     {ok, {Event, _Ticket}} = gakudan_tickets_github:parse_webhook(~"issues", Payload),
     ?assertEqual({issue, transferred}, Event).
+
+parse_webhook_undocumented_action_creates_no_atom(_Config) ->
+    Action = <<"gtg_action_", (integer_to_binary(erlang:unique_integer([positive])))/binary>>,
+    Payload = iolist_to_binary(json:encode(#{~"action" => Action, ~"issue" => #{}})),
+    {ok, {Event, _Ticket}} = gakudan_tickets_github:parse_webhook(~"issues", Payload),
+    ?assertEqual({issue, unknown}, Event),
+    ?assertError(badarg, binary_to_existing_atom(Action)).
 
 parse_webhook_unsupported_event_returns_error(_Config) ->
     {error, {unsupported_event, ~"pull_request"}} =

@@ -283,6 +283,8 @@ Parse a webhook event into a `{Event, Ticket}` pair.
 the `issues` event type; other types return `{error, {unsupported_event, Type}}`.
 A body that is not a JSON object, or whose `action` or `issue` has the wrong
 type, returns `{error, {bad_payload, Why}}`.
+Other documented issue actions map to `{issue, Action}`; an action GitHub
+does not document maps to `{issue, unknown}`.
 """.
 -spec parse_webhook(binary(), binary()) ->
     {ok, {
@@ -319,7 +321,20 @@ action_to_event(~"labeled") -> issue_labeled;
 action_to_event(~"closed") -> issue_closed;
 action_to_event(~"reopened") -> issue_reopened;
 action_to_event(~"edited") -> issue_edited;
-action_to_event(Other) -> {issue, binary_to_atom(Other)}.
+action_to_event(~"assigned") -> {issue, assigned};
+action_to_event(~"deleted") -> {issue, deleted};
+action_to_event(~"demilestoned") -> {issue, demilestoned};
+action_to_event(~"locked") -> {issue, locked};
+action_to_event(~"milestoned") -> {issue, milestoned};
+action_to_event(~"pinned") -> {issue, pinned};
+action_to_event(~"transferred") -> {issue, transferred};
+action_to_event(~"typed") -> {issue, typed};
+action_to_event(~"unassigned") -> {issue, unassigned};
+action_to_event(~"unlabeled") -> {issue, unlabeled};
+action_to_event(~"unlocked") -> {issue, unlocked};
+action_to_event(~"unpinned") -> {issue, unpinned};
+action_to_event(~"untyped") -> {issue, untyped};
+action_to_event(_) -> {issue, unknown}.
 
 -doc """
 Verify a GitHub webhook signature against the shared secret.
