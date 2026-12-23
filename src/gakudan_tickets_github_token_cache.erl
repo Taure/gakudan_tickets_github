@@ -84,12 +84,18 @@ fetch_token(#{app_id := AppId, private_key_pem := Pem, installation_id := InstId
     end.
 
 parse_response(Body) ->
-    try
-        Decoded = json:decode(Body),
-        Token = maps:get(~"token", Decoded),
-        ExpStr = maps:get(~"expires_at", Decoded),
-        ExpAt = calendar:rfc3339_to_system_time(binary_to_list(ExpStr)),
-        {ok, Token, ExpAt}
+    try json:decode(Body) of
+        #{~"token" := Token, ~"expires_at" := ExpStr} when is_binary(Token), is_binary(ExpStr) ->
+            expiry(Token, ExpStr);
+        _ ->
+            {error, {bad_token_response, unexpected_shape}}
+    catch
+        _:Reason -> {error, {bad_token_response, Reason}}
+    end.
+
+expiry(Token, ExpStr) ->
+    try calendar:rfc3339_to_system_time(binary_to_list(ExpStr)) of
+        ExpAt -> {ok, Token, ExpAt}
     catch
         _:Reason -> {error, {bad_token_response, Reason}}
     end.

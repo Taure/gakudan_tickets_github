@@ -81,6 +81,16 @@ query to the configured owner/repo automatically, so a caller passing
     parse_labels_response/1
 ]).
 
+-export_type([ref/0]).
+
+-type ref() :: #{
+    owner := binary(),
+    repo := binary(),
+    base_url := binary(),
+    token => binary(),
+    app => map()
+}.
+
 -define(DEFAULT_BASE_URL, ~"https://api.github.com").
 -define(DEFAULT_TIMEOUT, 30_000).
 -define(API_VERSION, "2022-11-28").
@@ -93,7 +103,7 @@ Build a `source_ref()` for one repository.
 Accepts either Personal Access Token auth (`token`) or GitHub App auth
 (`app`) - see the module docs for the shapes.
 """.
--spec source(map()) -> gakudan_tickets:source_ref().
+-spec source(map()) -> ref().
 source(#{owner := O, repo := R, app := App} = Opts) when is_map(App) ->
     #{
         owner => O,
@@ -271,6 +281,8 @@ Parse a webhook event into a `{Event, Ticket}` pair.
 
 `EventType` is the value of the `X-GitHub-Event` header. v0.1 handles
 the `issues` event type; other types return `{error, {unsupported_event, Type}}`.
+A body that is not a JSON object, or whose `action` or `issue` has the wrong
+type, returns `{error, {bad_payload, Why}}`.
 """.
 -spec parse_webhook(binary(), binary()) ->
     {ok, {
@@ -285,16 +297,22 @@ the `issues` event type; other types return `{error, {unsupported_event, Type}}`
     | {error, term()}.
 parse_webhook(~"issues", Body) when is_binary(Body) ->
     try json:decode(Body) of
-        Decoded ->
-            Action = maps:get(~"action", Decoded, ~"unknown"),
-            Issue = maps:get(~"issue", Decoded, #{}),
-            Ticket = parse_issue(Issue),
-            {ok, {action_to_event(Action), Ticket}}
+        #{} = Decoded ->
+            parse_issues_event(
+                maps:get(~"action", Decoded, ~"unknown"), maps:get(~"issue", Decoded, #{})
+            );
+        _ ->
+            {error, {bad_payload, not_an_object}}
     catch
         _:Reason -> {error, {bad_json, Reason}}
     end;
 parse_webhook(Type, _Body) ->
     {error, {unsupported_event, Type}}.
+
+parse_issues_event(Action, Issue) when is_binary(Action), is_map(Issue) ->
+    {ok, {action_to_event(Action), parse_issue(Issue)}};
+parse_issues_event(_Action, _Issue) ->
+    {error, {bad_payload, unexpected_shape}}.
 
 action_to_event(~"opened") -> issue_opened;
 action_to_event(~"labeled") -> issue_labeled;
@@ -320,11 +338,13 @@ verify_signature(_, _, _) ->
     false.
 
 -doc "Build the search-issues URL with the query scoped to the configured repo.".
--spec build_search_url(map(), binary()) -> string().
+-spec build_search_url(ref(), binary()) -> string().
 build_search_url(#{base_url := Base, owner := O, repo := R}, Query) ->
     Scoped = iolist_to_binary([~"repo:", O, ~"/", R, ~" ", Query]),
-    QueryStr = uri_string:compose_query([{~"q", Scoped}]),
-    binary_to_list(iolist_to_binary([Base, ~"/search/issues?", QueryStr])).
+    case uri_string:compose_query([{~"q", Scoped}]) of
+        QueryStr when is_binary(QueryStr) ->
+            binary_to_list(iolist_to_binary([Base, ~"/search/issues?", QueryStr]))
+    end.
 
 %% --- internal ---
 
