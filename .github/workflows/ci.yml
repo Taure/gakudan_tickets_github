@@ -8,13 +8,10 @@ on:
       - '**.md'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.12.1
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.13.1
     permissions:
       contents: write
       pull-requests: write
